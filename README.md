@@ -27,7 +27,8 @@ The original app is heavy, and playing a video on the LCD makes games stutter. T
   layer visibility and order; undo/redo; starter layouts.
 - **Theme files**: export and import folders, and import the original's `.tr` / `.lzt` files.
 - **LED devices**: lighting modes, colours and sensor readouts.
-- **Sensors** through the original's HWiNFO helper, with a basic Windows fallback.
+- **Sensors** built in (CPU load, memory, network, NVIDIA GPU), plus the original's HWiNFO
+  helper when available.
 
 Tested on a FROZEN WARFRAME SE (HID 0416:5302, 320x240). Other panels use the same code paths
 from the original's device tables but are untested. The secondary screen (0418:5304) is not
@@ -48,11 +49,36 @@ Built into Windows or the GPU driver, so nothing extra is needed:
 
 Optional, if the original TRCC is installed:
 
-- its sensor helper `HWINFO.exe` (next to `trcc.exe` or in `Program Files\TRCC`) adds CPU,
-  drive and memory temperatures, fans and AMD GPU readings;
+- its sensor helper `HWINFO.exe` adds CPU, drive and memory temperatures, fans and AMD GPU
+  readings (see [Full sensors](#full-sensors-hwinfo-helper));
 - its data folder `C:\TRCCCAP\Data\USBLCD` adds its themes, the Online cloud backgrounds and
   the Overlays templates. Without it you get the built-in themes, and those two tabs say
   where their content comes from.
+
+### Full sensors (HWiNFO helper)
+
+CPU temperature and fan speeds need a kernel driver, which this project does not ship. The
+original TRCC includes one through its helper `HWINFO.exe` (Thermalright's, built on the
+licensed HWiNFO SDK). It cannot be redistributed here, but you can get it from Thermalright:
+
+1. Download the official TRCC installer from the
+   [Thermalright support page](https://www.thermalright.com/support/download/) (TRCC
+   Control Software, about 900 MB). Unzip it and run the setup. This also installs the
+   original's themes and backgrounds into `C:\TRCCCAP\Data\USBLCD`.
+2. Open the folder you installed TRCC to and find `HWINFO.exe` and `HWiNFO64.dll`.
+3. Make `trcc.exe` find them, in one of these ways:
+   - copy both files next to `trcc.exe`;
+   - put `trcc.exe` in the original's install folder, or in a subfolder of it up to four
+     levels deep;
+   - install the original to `C:\Program Files\TRCC` or `C:\Program Files (x86)\TRCC`;
+   - set the environment variable `TRCC_HWINFO` to the full path of `HWINFO.exe`.
+4. Close the original TRCC (and remove it from startup if it starts with Windows). Both apps
+   use the same helper and the same USB panel, so only one should run.
+5. Start `trcc.exe`. It starts `HWINFO.exe` in the background with no window (it shows in
+   Task Manager under Background processes as `HWINFO`) and closes it on exit. The first
+   readings can take up to a minute while the helper scans the hardware.
+
+If the helper is missing or stops, `trcc.exe` keeps working with the built-in sensors.
 
 ## Build
 
