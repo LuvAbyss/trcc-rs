@@ -1,0 +1,91 @@
+# trcc-rs
+
+A native Rust rewrite of **TRCC**, the control app for Thermalright cooler LCD and LED panels.
+Windows only. The UI uses [GPUI](https://www.gpui.rs/); device I/O, rendering and video playback
+are plain Rust with no .NET runtime.
+
+> Unofficial. Not affiliated with or endorsed by Thermalright.
+
+## Why
+
+The original app is heavy, and playing a video on the LCD makes games stutter. This rewrite:
+
+- prepares a video once (ffmpeg → small MJPEG clip) and plays it on a below-normal-priority
+  thread, so a looping background costs almost no CPU;
+- skips sending frames when nothing on the panel changed;
+- casts part of the screen with DXGI Desktop Duplication (GPU downscale, ~5% of one core at
+  ~12 fps on a 320x240 panel);
+- animates the editor preview only while the app is in front.
+
+## Features
+
+- **LCD themes**: the original TRCC's themes and its overlay templates, plus your own.
+- **Backgrounds**: picture, video, colour gradient, live screen cast (pick an area), or one of
+  the original's cloud backgrounds (downloaded once).
+- **Customize**: drag, resize and nudge layers on the preview; sensor readings, time, date,
+  weekday and text; fonts, bold, alignment, outline, labels and units; overlay picture;
+  layer visibility and order; undo/redo; starter layouts.
+- **Theme files**: export and import folders, and import the original's `.tr` / `.lzt` files.
+- **LED devices**: lighting modes, colours and sensor readouts.
+- **Sensors** through the original's HWiNFO helper, with a basic Windows fallback.
+
+Tested on a FROZEN WARFRAME SE (HID 0416:5302, 320x240). Other panels use the same code paths
+from the original's device tables but are untested. The secondary screen (0418:5304) is not
+supported.
+
+## Install
+
+1. Install the original TRCC once. Its setup puts `HWINFO.exe`, `ffmpeg.exe` and its theme
+   data in `C:\TRCCCAP`, and this app uses them from there.
+2. Download `trcc.exe` from [Releases](../../releases) and run it. It asks for administrator
+   rights, which the sensor helper needs.
+
+Without the original installed the app still drives the panel, with fewer features:
+
+| Missing | Effect |
+|---|---|
+| `HWINFO.exe` | Basic sensors only (what Windows reports without a driver) |
+| `ffmpeg.exe` | No video backgrounds |
+| `C:\TRCCCAP\Data\USBLCD` | Built-in sample themes; Online and Overlays tabs are empty |
+
+`HWINFO.exe` and `ffmpeg.exe` may also sit next to `trcc.exe`.
+
+## Build
+
+Needs Rust (stable, MSVC toolchain) on Windows.
+
+```powershell
+cargo build --release -p trcc
+```
+
+The exe is `target\release\trcc.exe`. It links the C runtime statically and needs no
+redistributable.
+
+For development without the admin prompt (sensors fall back to basic):
+
+```powershell
+$env:TRCC_DEV_ASINVOKER = "1"; cargo build -p trcc
+```
+
+Tests: `cargo test --workspace`.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `app/` | The GPUI app: shell, pages (dashboard, LCD, LED), theme files, screen cast |
+| `crates/trcc-device` | USB HID / bulk / SCSI device discovery and wire formats |
+| `crates/trcc-render` | Scene rendering for the LCD, video clip playback |
+| `crates/trcc-media` | ffmpeg transcoding to MJPEG clips |
+| `crates/trcc-sensors` | HWiNFO helper reader and Windows fallback |
+| `crates/trcc-led` | LED effects and settings |
+| `docs/spec/` | Notes on the original app's behaviour |
+
+## Data
+
+- Your themes and the theme being edited: `%APPDATA%\trcc-rs\`
+- Prepared video clips and downloads: `%LOCALAPPDATA%\trcc-rs\media\`
+
+## License
+
+MIT OR Apache-2.0.
