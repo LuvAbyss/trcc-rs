@@ -10,6 +10,7 @@ mod screencast;
 mod store;
 mod theme_file;
 mod theme;
+mod tray;
 mod widgets;
 
 use gpui::{
@@ -21,6 +22,9 @@ use shell::{CloseOverlay, NextPage, PrevPage, SaveTheme, Shell, ToggleHelp};
 
 fn main() {
     logger::init();
+    if tray::already_running() {
+        return; // the running one shows its window
+    }
     log::info!("trcc {} started", env!("CARGO_PKG_VERSION"));
     Application::new().run(|cx: &mut App| {
         widgets::text_input::bind_keys(cx);
@@ -49,28 +53,45 @@ fn main() {
             },
             |window, cx| {
                 set_window_icon(window);
+                if let Some(h) = hwnd(window) {
+                    tray::install(h);
+                }
+                // Alt+F4 and the taskbar's Close hide to the tray, like the close button
+                window.on_window_should_close(cx, |_, _| {
+                    tray::quit_requested() || {
+                        tray::hide();
+                        false
+                    }
+                });
                 cx.new(|cx| Shell::new(window, cx))
             },
         )
         .expect("open main window");
         cx.activate(true);
+        // Exit from the tray menu (picked on the tray thread)
+        cx.spawn(async move |cx| loop {
+            cx.background_executor().timer(std::time::Duration::from_millis(200)).await;
+            if tray::quit_requested() {
+                tray::remove();
+                let _ = cx.update(|cx| cx.quit());
+                break;
+            }
+        })
+        .detach();
     });
 }
 
 /// Sets the window's own big and small icons from the exe's icon resource (id 1). GPUI only
 /// sets the class icon, which the taskbar ignores for this window.
 fn set_window_icon(window: &gpui::Window) {
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use windows::core::PCWSTR;
-    use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+    use windows::Win32::Foundation::{LPARAM, WPARAM};
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::WindowsAndMessaging::{
         GetSystemMetrics, LoadImageW, SendMessageW, ICON_BIG, ICON_SMALL, IMAGE_ICON, LR_SHARED,
         SM_CXICON, SM_CXSMICON, WM_SETICON,
     };
-    let Ok(handle) = HasWindowHandle::window_handle(window) else { return };
-    let RawWindowHandle::Win32(h) = handle.as_raw() else { return };
-    let hwnd = HWND(h.hwnd.get() as _);
+    let Some(hwnd) = hwnd(window) else { return };
     let Ok(module) = (unsafe { GetModuleHandleW(None) }) else { return };
     for (kind, metric) in [(ICON_BIG, SM_CXICON), (ICON_SMALL, SM_CXSMICON)] {
         let px = unsafe { GetSystemMetrics(metric) };
@@ -83,4 +104,11 @@ fn set_window_icon(window: &gpui::Window) {
             }
         }
     }
+}
+
+fn hwnd(window: &gpui::Window) -> Option<windows::Win32::Foundation::HWND> {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    let handle = HasWindowHandle::window_handle(window).ok()?;
+    let RawWindowHandle::Win32(h) = handle.as_raw() else { return None };
+    Some(windows::Win32::Foundation::HWND(h.hwnd.get() as _))
 }

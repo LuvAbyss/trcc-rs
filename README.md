@@ -27,6 +27,9 @@ The original app is heavy, and playing a video on the LCD makes games stutter. T
   layer visibility and order; undo/redo; starter layouts.
 - **Theme files**: export and import folders, and import the original's `.tr` / `.lzt` files.
 - **LED devices**: lighting modes, colours and sensor readouts.
+- **Tray**: closing the window keeps trcc running in the tray, so the panels keep updating.
+  Click the tray icon to show or hide the window; right-click it for **Exit**. Starting
+  `trcc.exe` again brings back the running one.
 - **Sensors** built in (CPU load, memory, network, NVIDIA GPU), plus every HWiNFO reading
   from a running [HWiNFO](https://www.hwinfo.com/) or the original's HWiNFO helper.
 

@@ -349,8 +349,8 @@ impl Shell {
                 false,
                 |_, w, _| w.zoom_window(),
             ))
-            .child(window_btn("close", "✕", "Close", false, |_, _, cx| {
-                cx.quit()
+            .child(window_btn("close", "✕", "Close to tray", false, |_, _, _| {
+                crate::tray::hide()
             }))
     }
 
