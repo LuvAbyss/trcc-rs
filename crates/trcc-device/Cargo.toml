@@ -1,0 +1,14 @@
+[package]
+name = "trcc-device"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+log.workspace = true
+image.workspace = true
+crc32fast.workspace = true
+rusb.workspace = true
+hidapi.workspace = true
+windows-sys.workspace = true

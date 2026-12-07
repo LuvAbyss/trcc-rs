@@ -1,0 +1,35 @@
+[package]
+name = "trcc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# no unit tests here; a test exe would inherit the admin manifest and need elevation
+[[bin]]
+name = "trcc"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+gpui.workspace = true
+anyhow.workspace = true
+log.workspace = true
+rusb.workspace = true
+hidapi.workspace = true
+trcc-device.workspace = true
+trcc-render.workspace = true
+trcc-led.workspace = true
+trcc-sensors.workspace = true
+trcc-media.workspace = true
+windows-sys.workspace = true
+windows = { version = "0.61", features = ["Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader"] }
+raw-window-handle = "0.6"
+image.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+unicode-segmentation = "1"
+
+[build-dependencies]
+embed-resource = "3"
+

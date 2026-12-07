@@ -1,0 +1,10 @@
+[package]
+name = "trcc-sensors"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+log.workspace = true
+sysinfo.workspace = true
+windows-sys.workspace = true
