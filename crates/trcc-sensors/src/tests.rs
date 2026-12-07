@@ -120,3 +120,15 @@ fn spawn_publish_respawn_and_exit_kill() {
     assert!(!alive(pid2), "helper {pid2} outlived its job");
     println!("job close killed {pid2}");
 }
+
+/// Runs on any PC: an NVIDIA GPU reports through NVML, others report nothing.
+#[test]
+fn basic_reads_nvml_when_present() {
+    let mut b = crate::basic::Basic::new();
+    let r = b.poll();
+    let gpu: Vec<_> = r.iter().filter(|x| x.name.starts_with("GPU")).collect();
+    println!("{gpu:?}");
+    if std::path::Path::new(r"C:\Windows\System32\nvml.dll").exists() {
+        assert!(gpu.iter().any(|x| x.name == "GPU Temperature" && x.value > 0.0));
+    }
+}

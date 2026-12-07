@@ -20,7 +20,7 @@ hidapi = "2"
 sysinfo = "0.37"
 # windows-manifest off: app/resources/trcc.manifest.xml carries gpui's settings plus admin
 gpui = { version = "0.2.2", default-features = false, features = ["font-kit"] }
-windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Storage_FileSystem", "Win32_Storage_IscsiDisc", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_Memory", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Storage_FileSystem", "Win32_Storage_IscsiDisc", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_Memory", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
 trcc-device = { path = "crates/trcc-device" }
 trcc-sensors = { path = "crates/trcc-sensors" }
 trcc-render = { path = "crates/trcc-render" }

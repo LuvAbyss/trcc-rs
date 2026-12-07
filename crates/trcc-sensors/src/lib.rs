@@ -4,6 +4,7 @@
 
 mod basic;
 mod hwinfo;
+mod nvml;
 #[cfg(test)]
 mod tests;
 
@@ -137,9 +138,6 @@ pub fn find_helper() -> Option<PathBuf> {
     }
     let exe = std::env::current_exe().ok()?;
     let mut candidates: Vec<PathBuf> = exe.ancestors().skip(1).take(5).map(|d| d.join("HWINFO.exe")).collect();
-    // where the original TRCC's setup installs it
-    let drive = std::env::var_os("SystemDrive").unwrap_or_else(|| "C:".into());
-    candidates.push(PathBuf::from(format!("{}\\", drive.to_string_lossy())).join("TRCCCAP").join("HWINFO.exe"));
     for var in ["ProgramFiles(x86)", "ProgramFiles"] {
         if let Some(pf) = std::env::var_os(var) {
             candidates.push(PathBuf::from(pf).join("TRCC").join("HWINFO.exe"));

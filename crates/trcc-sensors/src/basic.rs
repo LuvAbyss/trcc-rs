@@ -1,5 +1,6 @@
 //! Fallback when TRCC's HWiNFO helper is unavailable: what Windows reports without a driver.
-//! Readings use HWiNFO's names so the default slots still resolve. No temperatures or fans.
+//! Readings use HWiNFO's names so the default slots still resolve. NVIDIA GPUs also get
+//! temperature, load, clocks and power through NVML; no CPU temperatures or fans.
 
 use std::time::Instant;
 
@@ -11,6 +12,7 @@ pub(crate) struct Basic {
     sys: System,
     nets: Networks,
     at: Instant,
+    nvml: Option<crate::nvml::Nvml>,
 }
 
 impl Basic {
@@ -21,6 +23,7 @@ impl Basic {
             sys,
             nets: Networks::new_with_refreshed_list(),
             at: Instant::now(),
+            nvml: crate::nvml::Nvml::open(),
         }
     }
 
@@ -58,6 +61,9 @@ impl Basic {
         ];
         if let Some(c) = self.sys.cpus().first() {
             out.push(r("cpu", "Core 0 Clock", Kind::Clock, c.frequency() as f64));
+        }
+        if let Some(n) = &self.nvml {
+            out.extend(n.poll());
         }
         out
     }

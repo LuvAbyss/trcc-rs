@@ -983,12 +983,8 @@ impl LcdPage {
             self.working.bg_video = None;
             self.toast(format!("Background set to {name}"), cx);
         } else if trcc_media::is_video(&path) {
-            let Some(ffmpeg) = trcc_media::find_ffmpeg() else {
-                self.toast("ffmpeg.exe not found — place it next to trcc.exe or set TRCC_FFMPEG", cx);
-                return;
-            };
             let (rw, rh) = self.rotated_dims();
-            let job = trcc_media::Job::start(ffmpeg, path, rw.round() as u32, rh.round() as u32);
+            let job = trcc_media::Job::start(path, rw.round() as u32, rh.round() as u32);
             self.video_job = Some((job, name)); // replaces (and stops) any earlier one
             self.video_pct = 0;
         } else {

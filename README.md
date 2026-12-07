@@ -35,20 +35,24 @@ supported.
 
 ## Install
 
-1. Install the original TRCC once. Its setup puts `HWINFO.exe`, `ffmpeg.exe` and its theme
-   data in `C:\TRCCCAP`, and this app uses them from there.
-2. Download `trcc.exe` from [Releases](../../releases) and run it. It asks for administrator
-   rights, which the sensor helper needs.
+Download `trcc.exe` from [Releases](../../releases) and run it. That is all: no installer,
+no runtime, no other files. It asks for administrator rights.
 
-Without the original installed the app still drives the panel, with fewer features:
+Built into Windows or the GPU driver, so nothing extra is needed:
 
-| Missing | Effect |
-|---|---|
-| `HWINFO.exe` | Basic sensors only (what Windows reports without a driver) |
-| `ffmpeg.exe` | No video backgrounds |
-| `C:\TRCCCAP\Data\USBLCD` | Built-in sample themes; Online and Overlays tabs are empty |
+- **Video backgrounds** are decoded by Windows Media Foundation (MP4/H.264, WMV, AVI, MOV,
+  and MKV/HEVC where Windows has the codec). If `ffmpeg.exe` is on PATH or next to
+  `trcc.exe`, it is used for formats Windows cannot read.
+- **Sensors**: CPU load and clock, memory, network, and on NVIDIA GPUs temperature, load,
+  clocks and power (NVML, part of the NVIDIA driver).
 
-`HWINFO.exe` and `ffmpeg.exe` may also sit next to `trcc.exe`.
+Optional, if the original TRCC is installed:
+
+- its sensor helper `HWINFO.exe` (next to `trcc.exe` or in `Program Files\TRCC`) adds CPU,
+  drive and memory temperatures, fans and AMD GPU readings;
+- its data folder `C:\TRCCCAP\Data\USBLCD` adds its themes, the Online cloud backgrounds and
+  the Overlays templates. Without it you get the built-in themes, and those two tabs say
+  where their content comes from.
 
 ## Build
 

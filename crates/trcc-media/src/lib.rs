@@ -1,7 +1,8 @@
 //! Video backgrounds, prepared once. The original TRCC ran ffmpeg to dump BMP files and drew
-//! them through GDI while playing, which competes with games. Here ffmpeg runs a single time
-//! per video, at below-normal priority on two threads, and writes a compact clip of JPEG
-//! frames already scaled and cropped to the LCD canvas (`trcc_render::Clip` plays it back).
+//! them through GDI while playing, which competes with games. Here a video is decoded a single
+//! time per file, by Windows Media Foundation (built in) or, for formats Windows cannot read,
+//! ffmpeg when one is installed, at below-normal priority, into a compact clip of JPEG frames
+//! already scaled and cropped to the LCD canvas (`trcc_render::Clip` plays it back).
 //! Clips are cached by source file, size and modification time, so a video is only
 //! transcoded again when it changes.
 
@@ -11,11 +12,13 @@ use std::io::{BufRead, BufReader};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 
 use trcc_render::{Clip, CLIP_FPS};
+
+mod mf;
 
 /// Longest stretch of a video that is kept (from its start).
 // shortcut: fixed 10 min cap (~100 MB of cache at 320x240); make it a setting if asked.
@@ -49,9 +52,6 @@ pub fn find_ffmpeg() -> Option<PathBuf> {
     if let Ok(exe) = std::env::current_exe() {
         candidates.extend(exe.ancestors().skip(1).take(5).map(|d| d.join("ffmpeg.exe")));
     }
-    // where the original TRCC's setup installs it
-    let drive = std::env::var_os("SystemDrive").unwrap_or_else(|| "C:".into());
-    candidates.push(PathBuf::from(format!("{}\\", drive.to_string_lossy())).join("TRCCCAP").join("ffmpeg.exe"));
     for var in ["ProgramFiles(x86)", "ProgramFiles"] {
         if let Some(pf) = std::env::var_os(var) {
             candidates.push(PathBuf::from(pf).join("TRCC").join("ffmpeg.exe"));
@@ -71,31 +71,34 @@ pub struct Prepared {
     pub frames: usize,
 }
 
-/// One transcode in flight. Dropping it stops ffmpeg.
+/// One transcode in flight. Dropping it stops the decode.
 pub struct Job {
     permille: Arc<AtomicU32>,
     rx: Receiver<Result<Prepared, String>>,
     child: Arc<Mutex<Option<Child>>>,
+    cancel: Arc<AtomicBool>,
 }
 
 impl Job {
     /// Prepares `src` for a `w`x`h` canvas, from the cache when it is already there.
-    pub fn start(ffmpeg: PathBuf, src: PathBuf, w: u32, h: u32) -> Job {
+    pub fn start(src: PathBuf, w: u32, h: u32) -> Job {
         let permille = Arc::new(AtomicU32::new(0));
         let child = Arc::new(Mutex::new(None));
+        let cancel = Arc::new(AtomicBool::new(false));
         let (tx, rx) = mpsc::channel();
-        let (p, c) = (permille.clone(), child.clone());
+        let (p, c, x) = (permille.clone(), child.clone(), cancel.clone());
         std::thread::Builder::new()
             .name("transcode".into())
             .spawn(move || {
-                let r = prepare(&ffmpeg, &src, w, h, &p, &c);
+                below_normal_priority();
+                let r = prepare(&src, w, h, &p, &c, &x);
                 if let Err(e) = &r {
                     log::warn!("video {}: {e}", src.display());
                 }
                 let _ = tx.send(r);
             })
             .expect("spawn transcode thread");
-        Job { permille, rx, child }
+        Job { permille, rx, child, cancel }
     }
 
     /// 0.0..=1.0 through the transcode.
@@ -111,6 +114,7 @@ impl Job {
 
 impl Drop for Job {
     fn drop(&mut self) {
+        self.cancel.store(true, Ordering::Relaxed);
         if let Some(c) = self.child.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
             let _ = c.kill();
         }
@@ -140,12 +144,12 @@ fn cache_key(src: &Path, w: u32, h: u32) -> Option<String> {
 }
 
 fn prepare(
-    ffmpeg: &Path,
     src: &Path,
     w: u32,
     h: u32,
     permille: &AtomicU32,
     child: &Mutex<Option<Child>>,
+    cancel: &AtomicBool,
 ) -> Result<Prepared, String> {
     let key = cache_key(src, w, h).ok_or("cannot read the file")?;
     let dir = cache_dir();
@@ -153,7 +157,20 @@ fn prepare(
     let clip = dir.join(format!("{key}.mjpg"));
     let poster = dir.join(format!("{key}.jpg"));
     if !clip.is_file() {
-        transcode(ffmpeg, src, &clip, w, h, permille, child)?;
+        let tmp = clip.with_extension("part");
+        let r = mf::transcode(src, &tmp, w, h, permille, cancel);
+        let r = match (r, find_ffmpeg()) {
+            (Err(e), Some(ff)) if !cancel.load(Ordering::Relaxed) => {
+                log::info!("Media Foundation: {e}; trying ffmpeg");
+                transcode(&ff, src, &tmp, w, h, permille, child)
+            }
+            (r, _) => r,
+        };
+        if let Err(e) = r {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(e);
+        }
+        std::fs::rename(&tmp, &clip).map_err(|e| e.to_string())?;
     }
     let mut c = Clip::open(&clip).map_err(|e| format!("clip unreadable: {e}"))?;
     if !poster.is_file() {
@@ -182,7 +199,7 @@ fn transcode(
     permille: &AtomicU32,
     child: &Mutex<Option<Child>>,
 ) -> Result<(), String> {
-    let tmp = out.with_extension("part");
+    let tmp = out;
     let vf = format!(
         "fps={CLIP_FPS},scale={w}:{h}:force_original_aspect_ratio=increase:flags=bilinear,crop={w}:{h}"
     );
@@ -194,7 +211,7 @@ fn transcode(
         .args(["-an", "-sn", "-dn", "-vf", &vf])
         .args(["-c:v", "mjpeg", "-q:v", "4", "-pix_fmt", "yuvj420p", "-threads", "2"])
         .args(["-f", "mjpeg", "-progress", "pipe:1", "-nostats"])
-        .arg(&tmp)
+        .arg(tmp)
         .creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -238,18 +255,18 @@ fn transcode(
         .map(|mut c| c.wait());
     let tail = err_tail.join().ok().flatten().unwrap_or_default();
     match status {
-        Some(Ok(s)) if s.success() => {
-            std::fs::rename(&tmp, out).map_err(|e| e.to_string())?;
-            Ok(())
-        }
-        Some(Ok(_)) => {
-            let _ = std::fs::remove_file(&tmp);
-            Err(if tail.is_empty() { "ffmpeg failed".into() } else { tail })
-        }
-        _ => {
-            let _ = std::fs::remove_file(&tmp);
-            Err("cancelled".into())
-        }
+        Some(Ok(s)) if s.success() => Ok(()),
+        Some(Ok(_)) => Err(if tail.is_empty() { "ffmpeg failed".into() } else { tail }),
+        _ => Err("cancelled".into()),
+    }
+}
+
+/// Decoding is a background job: it must not take CPU from a game.
+fn below_normal_priority() {
+    use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL};
+    // SAFETY: changes only this thread's priority
+    unsafe {
+        let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
     }
 }
 
@@ -285,6 +302,24 @@ mod tests {
         assert!(!is_video(Path::new("x.png")));
     }
 
+    /// Media Foundation on a real video: `TRCC_VIDEO=<file.mp4> cargo test -p trcc-media -- --ignored mf`.
+    #[test]
+    #[ignore]
+    fn mf_decodes_real_video() {
+        let src = PathBuf::from(std::env::var_os("TRCC_VIDEO").expect("TRCC_VIDEO"));
+        let out = std::env::temp_dir().join(format!("trcc-mf-{}.mjpg", std::process::id()));
+        let (p, c) = (AtomicU32::new(0), AtomicBool::new(false));
+        let t = std::time::Instant::now();
+        mf::transcode(&src, &out, 320, 240, &p, &c).unwrap();
+        let mut clip = Clip::open(&out).unwrap();
+        println!("{} frames in {:?}", clip.len(), t.elapsed());
+        assert!(clip.len() > CLIP_FPS as usize);
+        assert_eq!(clip.frame(clip.len() / 2).unwrap().dimensions(), (320, 240));
+        clip.frame(clip.len() / 2).unwrap().save(out.with_extension("png")).unwrap();
+        println!("middle frame: {}", out.with_extension("png").display());
+        std::fs::remove_file(&out).ok();
+    }
+
     /// Real ffmpeg on a generated test video (`TRCC_FFMPEG` or found as the app would).
     #[test]
     #[ignore]
@@ -301,7 +336,7 @@ mod tests {
             .unwrap()
             .success();
         assert!(ok);
-        let job = Job::start(ff, src.clone(), 320, 240);
+        let job = Job::start(src.clone(), 320, 240);
         let r = loop {
             if let Some(r) = job.poll() {
                 break r;
@@ -314,7 +349,7 @@ mod tests {
         assert_eq!(c.frame(0).unwrap().dimensions(), (320, 240));
         assert!(p.poster.is_file());
         // second run comes from the cache
-        let again = Job::start(find_ffmpeg().unwrap(), src, 320, 240);
+        let again = Job::start(src, 320, 240);
         let r2 = loop {
             if let Some(r) = again.poll() {
                 break r;
