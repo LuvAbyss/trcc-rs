@@ -30,6 +30,10 @@ The original app is heavy, and playing a video on the LCD makes games stutter. T
 - **Tray**: closing the window keeps trcc running in the tray, so the panels keep updating.
   Click the tray icon to show or hide the window; right-click it for **Exit**. Starting
   `trcc.exe` again brings back the running one.
+- **Start with Windows**: switch on the About page. It adds a Task Scheduler logon task named
+  `trcc-rs` that starts `trcc.exe --tray` elevated (no UAC prompt) and hidden in the tray. If
+  the original TRCC also starts with Windows (task `TRCCAppStartup`), turn that off in the
+  original, since both would drive the same panel.
 - **Sensors** built in (CPU load, memory, network, NVIDIA GPU), plus every HWiNFO reading
   from a running [HWiNFO](https://www.hwinfo.com/) or the original's HWiNFO helper.
 

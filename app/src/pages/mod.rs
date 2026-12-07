@@ -10,10 +10,12 @@ use crate::theme;
 pub struct InfoPage {
     pub title: SharedString,
     pub lines: Vec<SharedString>,
+    /// Start-with-Windows switch (About page only): its state and the last error.
+    pub autostart: Option<(bool, Option<SharedString>)>,
 }
 
 impl Render for InfoPage {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .size_full()
             .p_8()
@@ -26,6 +28,33 @@ impl Render for InfoPage {
                     .text_size(px(14.))
                     .text_color(theme::TEXT_DIM)
                     .child(l.clone())
+            }))
+            .children(self.autostart.clone().map(|(on, err)| {
+                div()
+                    .pt_4()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_3()
+                            .child(crate::widgets::toggle(
+                                "autostart",
+                                on,
+                                cx.listener(move |p, _, _, cx| {
+                                    let err = crate::autostart::set(!on).err();
+                                    if let Some(e) = &err {
+                                        log::warn!("autostart: {e}");
+                                    }
+                                    p.autostart = Some((crate::autostart::enabled(), err.map(Into::into)));
+                                    cx.notify();
+                                }),
+                            ))
+                            .child(div().text_size(px(14.)).child("Start with Windows (in the tray)")),
+                    )
+                    .children(err.map(|e| div().text_size(px(12.)).text_color(theme::TEXT_DIM).child(e)))
             }))
     }
 }

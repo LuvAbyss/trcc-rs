@@ -102,7 +102,9 @@ impl Shell {
                         "Devices appear on Home as soon as they are plugged in; click a card to configure it.".into(),
                         "Drop an image on an LCD preview to use it as the background.".into(),
                         "Press F1 for keyboard shortcuts.".into(),
+                        "Closing the window keeps TRCC running in the tray.".into(),
                     ],
+                    autostart: Some((crate::autostart::enabled(), None)),
                 })),
                 device: None,
             },
@@ -215,6 +217,7 @@ impl Shell {
             Kind::Secondary => PageView::Info(cx.new(|_| InfoPage {
                 title: name.clone(),
                 lines: vec!["Secondary screen (0418:5304) detected. The original drove it through TRCCLCDAPP.exe; not ported yet.".into()],
+                autostart: None,
             })),
         }
     }

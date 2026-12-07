@@ -1,6 +1,7 @@
 // No console window in release builds; debug builds keep it for logs.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod autostart;
 mod devices;
 mod logger;
 mod model;
@@ -26,7 +27,10 @@ fn main() {
         return; // the running one shows its window
     }
     log::info!("trcc {} started", env!("CARGO_PKG_VERSION"));
-    Application::new().run(|cx: &mut App| {
+    // started by the logon task: stay in the tray
+    let hidden = std::env::args().any(|a| a == "--tray");
+    std::thread::spawn(autostart::refresh);
+    Application::new().run(move |cx: &mut App| {
         widgets::text_input::bind_keys(cx);
         cx.bind_keys([
             KeyBinding::new("ctrl-tab", NextPage, None),
@@ -49,6 +53,7 @@ fn main() {
                 window_decorations: Some(WindowDecorations::Client),
                 window_min_size: Some(size(px(1240.), px(760.))),
                 app_id: Some("trcc".into()),
+                show: !hidden,
                 ..Default::default()
             },
             |window, cx| {
@@ -67,7 +72,9 @@ fn main() {
             },
         )
         .expect("open main window");
-        cx.activate(true);
+        if !hidden {
+            cx.activate(true);
+        }
         // Exit from the tray menu (picked on the tray thread)
         cx.spawn(async move |cx| loop {
             cx.background_executor().timer(std::time::Duration::from_millis(200)).await;
