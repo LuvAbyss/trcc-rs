@@ -210,6 +210,16 @@ fn next_non_ws(b: &[u8], mut i: usize) -> Option<(u8, usize)> {
     None
 }
 
+/// The original's filter: no per-core temperatures (`ToLower().Contains("core ")`), no usage
+/// named with "core ".
+pub(crate) fn keep(kind: Kind, name: &str) -> bool {
+    match kind {
+        Kind::Temperature => !name.to_lowercase().contains("core "),
+        Kind::Usage => !name.contains("core "),
+        _ => true,
+    }
+}
+
 /// Parses the helper's text. Keeps the original's filters: no voltages or currents, no
 /// per-core temperatures (`ToLower().Contains("core ")`), no usage named with "core ".
 pub fn parse(text: &str) -> Vec<Reading> {
@@ -256,12 +266,7 @@ pub fn parse(text: &str) -> Vec<Reading> {
                 }
                 i = (close + 1).min(b.len());
                 let Some(kind) = Kind::from_type(&ty) else { continue };
-                let skip = match kind {
-                    Kind::Temperature => key.to_lowercase().contains("core "),
-                    Kind::Usage => key.contains("core "),
-                    _ => false,
-                };
-                if skip {
+                if !keep(kind, &key) {
                     continue;
                 }
                 if let Ok(value) = val.trim().parse::<f64>() {

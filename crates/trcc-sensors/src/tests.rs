@@ -132,3 +132,50 @@ fn basic_reads_nvml_when_present() {
         assert!(gpu.iter().any(|x| x.name == "GPU Temperature" && x.value > 0.0));
     }
 }
+
+/// A synthetic `HWiNFO_SENS_SM2` mapping: header, two sensors, five readings.
+#[test]
+fn parses_hwinfo_shared_memory() {
+    const S_SIZE: usize = 8 + 128 * 3;
+    const R_SIZE: usize = 316 + 128 + 16;
+    let (s_off, r_off) = (44, 44 + 2 * S_SIZE);
+    let mut b = vec![0u8; r_off + 5 * R_SIZE];
+    let put = |b: &mut Vec<u8>, at: usize, v: &[u8]| b[at..at + v.len()].copy_from_slice(v);
+    put(&mut b, 0, b"HWiS");
+    put(&mut b, 12, &1_700_000_000i64.to_le_bytes());
+    for (i, v) in [s_off, S_SIZE, 2, r_off, R_SIZE, 5].into_iter().enumerate() {
+        put(&mut b, 20 + 4 * i, &(v as u32).to_le_bytes());
+    }
+    put(&mut b, s_off + 8, b"CPU [#0]: AMD Ryzen 7 5700X3D: Enhanced");
+    put(&mut b, s_off + S_SIZE + 8, b"GPU [#0]: NVIDIA GeForce RTX 3080");
+    type Row = (u32, u32, &'static [u8], &'static [u8], f64); // type, sensor, label, unit, value
+    let rows: [Row; 5] = [
+        (1, 0, b"CPU (Tctl/Tdie)", "°C".as_bytes(), 49.5),
+        (1, 0, b"Core 0 Temp", "°C".as_bytes(), 40.0), // per-core: filtered
+        (2, 0, b"CPU Core Voltage", b"V", 1.1),        // voltage: skipped
+        (1, 1, b"GPU Temperature", "°F".as_bytes(), 122.0),
+        (3, 1, b"GPU Fan1", b"RPM", 1200.0),
+    ];
+    for (i, (t, s, label, unit, v)) in rows.into_iter().enumerate() {
+        let at = r_off + i * R_SIZE;
+        put(&mut b, at, &t.to_le_bytes());
+        put(&mut b, at + 4, &s.to_le_bytes());
+        put(&mut b, at + 12, label);
+        put(&mut b, at + 268, unit);
+        put(&mut b, at + 284, &v.to_le_bytes());
+    }
+    let (t, r) = crate::sm2::parse_sm2(&b).expect("parses");
+    assert_eq!(t, 1_700_000_000);
+    let got: Vec<_> = r.iter().map(|x| (x.device.as_str(), x.name.as_str(), x.kind, x.value)).collect();
+    assert_eq!(
+        got,
+        [
+            ("cpu [#0]: amd ryzen 7 5700x3d: enhanced", "CPU (Tctl/Tdie)", Kind::Temperature, 49.5),
+            ("gpu [#0]: nvidia geforce rtx 3080", "GPU Temperature", Kind::Temperature, 50.0),
+            ("gpu [#0]: nvidia geforce rtx 3080", "GPU Fan1", Kind::Fan, 1200.0),
+        ]
+    );
+    put(&mut b, 0, b"DEAD");
+    assert!(crate::sm2::parse_sm2(&b).is_none());
+    assert!(crate::sm2::parse_sm2(&b[..10]).is_none());
+}

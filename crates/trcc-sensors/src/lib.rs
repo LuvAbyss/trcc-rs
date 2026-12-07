@@ -1,10 +1,12 @@
 //! System sensors, read the way TRCC does: its bundled `HWINFO.exe` helper publishes every
 //! HWiNFO reading as text in the `shareMemory_SysInfo` mapping (UCSystemInfo.timer_event).
-//! When the helper is missing, a sysinfo fallback covers CPU load/clock, memory and network.
+//! A running official HWiNFO with "Shared Memory Support" on is read first (`sm2`).
+//! When neither is there, a sysinfo fallback covers CPU load/clock, memory and network.
 
 mod basic;
 mod hwinfo;
 mod nvml;
+mod sm2;
 #[cfg(test)]
 mod tests;
 
@@ -108,11 +110,23 @@ impl Sensors {
             .name("sensors".into())
             .spawn(move || {
                 let mut hw = hwinfo::HwInfo::open(helper);
+                let mut sm2: Option<sm2::Sm2> = None;
                 let mut basic = basic::Basic::new();
                 loop {
-                    let frame = match hw.as_mut().and_then(|h| h.poll()) {
+                    // a running HWiNFO that shares memory first: then TRCC's helper is not started
+                    if sm2.is_none() {
+                        sm2 = sm2::Sm2::open();
+                    }
+                    let shared = sm2.as_ref().and_then(|s| s.poll());
+                    if shared.is_none() {
+                        sm2 = None; // closed or stopped sharing: reopen on a later poll
+                    }
+                    let frame = match shared {
                         Some(r) => (Source::HwInfo, r),
-                        None => (Source::Basic, basic.poll()),
+                        None => match hw.as_mut().and_then(|h| h.poll()) {
+                            Some(r) => (Source::HwInfo, r),
+                            None => (Source::Basic, basic.poll()),
+                        },
                     };
                     if tx.send(frame).is_err() {
                         break;

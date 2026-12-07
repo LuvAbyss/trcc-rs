@@ -27,8 +27,8 @@ The original app is heavy, and playing a video on the LCD makes games stutter. T
   layer visibility and order; undo/redo; starter layouts.
 - **Theme files**: export and import folders, and import the original's `.tr` / `.lzt` files.
 - **LED devices**: lighting modes, colours and sensor readouts.
-- **Sensors** built in (CPU load, memory, network, NVIDIA GPU), plus the original's HWiNFO
-  helper when available.
+- **Sensors** built in (CPU load, memory, network, NVIDIA GPU), plus every HWiNFO reading
+  from a running [HWiNFO](https://www.hwinfo.com/) or the original's HWiNFO helper.
 
 Tested on a FROZEN WARFRAME SE (HID 0416:5302, 320x240). Other panels use the same code paths
 from the original's device tables but are untested. The secondary screen (0418:5304) is not
@@ -47,19 +47,38 @@ Built into Windows or the GPU driver, so nothing extra is needed:
 - **Sensors**: CPU load and clock, memory, network, and on NVIDIA GPUs temperature, load,
   clocks and power (NVML, part of the NVIDIA driver).
 
-Optional, if the original TRCC is installed:
+Optional, for CPU temperature, fans and every other sensor: a running
+[HWiNFO](#full-sensors-hwinfo) with shared memory on, or, if the original TRCC is installed:
 
 - its sensor helper `HWINFO.exe` adds CPU, drive and memory temperatures, fans and AMD GPU
-  readings (see [Full sensors](#full-sensors-hwinfo-helper));
+  readings (see [Full sensors](#full-sensors-hwinfo));
 - its data folder `C:\TRCCCAP\Data\USBLCD` adds its themes, the Online cloud backgrounds and
   the Overlays templates. Without it you get the built-in themes, and those two tabs say
   where their content comes from.
 
-### Full sensors (HWiNFO helper)
+### Full sensors (HWiNFO)
 
-CPU temperature and fan speeds need a kernel driver, which this project does not ship. The
-original TRCC includes one through its helper `HWINFO.exe` (Thermalright's, built on the
-licensed HWiNFO SDK). It cannot be redistributed here, but you can get it from Thermalright:
+CPU temperature and fan speeds need a kernel driver, which this project does not ship. Two
+ways to get them; `trcc.exe` uses the first one it finds.
+
+**Option A: HWiNFO (free).**
+
+1. Download and install [HWiNFO](https://www.hwinfo.com/download/) (the 64-bit installer or
+   portable version).
+2. Start it, choose **Sensors-only**, open **Settings** (the gear in the sensor window) and
+   tick **Shared Memory Support**. On the free version this turns itself off after 12 hours;
+   tick it again, or use HWiNFO Pro.
+3. Optional: in the same settings, tick **Auto Start** and **Minimize Sensors on Startup** so
+   it runs in the tray with Windows.
+4. Start `trcc.exe`. While HWiNFO is sharing, its readings are used and TRCC's helper is not
+   started. If HWiNFO closes or stops sharing, `trcc.exe` switches to the next source within
+   about 15 seconds.
+
+Temperatures shown in °F by HWiNFO are converted to °C.
+
+**Option B: the original TRCC's helper.** The original TRCC includes the driver through its
+helper `HWINFO.exe` (Thermalright's, built on the licensed HWiNFO SDK). It cannot be
+redistributed here, but you can get it from Thermalright:
 
 1. Download the official TRCC installer from the
    [Thermalright support page](https://www.thermalright.com/support/download/) (TRCC
@@ -78,7 +97,7 @@ licensed HWiNFO SDK). It cannot be redistributed here, but you can get it from T
    Task Manager under Background processes as `HWINFO`) and closes it on exit. The first
    readings can take up to a minute while the helper scans the hardware.
 
-If the helper is missing or stops, `trcc.exe` keeps working with the built-in sensors.
+If neither is running, `trcc.exe` keeps working with the built-in sensors.
 
 ## Build
 
@@ -107,7 +126,7 @@ Tests: `cargo test --workspace`.
 | `crates/trcc-device` | USB HID / bulk / SCSI device discovery and wire formats |
 | `crates/trcc-render` | Scene rendering for the LCD, video clip playback |
 | `crates/trcc-media` | ffmpeg transcoding to MJPEG clips |
-| `crates/trcc-sensors` | HWiNFO helper reader and Windows fallback |
+| `crates/trcc-sensors` | HWiNFO shared memory and helper readers, Windows fallback |
 | `crates/trcc-led` | LED effects and settings |
 
 ## Data
