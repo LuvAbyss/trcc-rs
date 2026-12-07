@@ -79,7 +79,6 @@ Tests: `cargo test --workspace`.
 | `crates/trcc-media` | ffmpeg transcoding to MJPEG clips |
 | `crates/trcc-sensors` | HWiNFO helper reader and Windows fallback |
 | `crates/trcc-led` | LED effects and settings |
-| `docs/spec/` | Notes on the original app's behaviour |
 
 ## Data
 
