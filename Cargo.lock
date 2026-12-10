@@ -5054,10 +5054,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "trcc-core"
-version = "0.1.2"
-
-[[package]]
 name = "trcc-device"
 version = "0.1.2"
 dependencies = [
