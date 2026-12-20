@@ -5030,7 +5030,7 @@ dependencies = [
 
 [[package]]
 name = "trcc"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "anyhow",
  "chrono",
@@ -5055,7 +5055,7 @@ dependencies = [
 
 [[package]]
 name = "trcc-device"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "crc32fast",
  "hidapi",
@@ -5068,11 +5068,11 @@ dependencies = [
 
 [[package]]
 name = "trcc-led"
-version = "0.1.2"
+version = "0.1.3"
 
 [[package]]
 name = "trcc-media"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "image",
  "log",
@@ -5082,7 +5082,7 @@ dependencies = [
 
 [[package]]
 name = "trcc-render"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "ab_glyph",
  "image",
@@ -5092,7 +5092,7 @@ dependencies = [
 
 [[package]]
 name = "trcc-sensors"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "log",
  "sysinfo",
