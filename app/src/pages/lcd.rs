@@ -2421,10 +2421,10 @@ impl LcdPage {
     /// duplicate, delete. Hidden while dragging or while a menu is open.
     fn render_element_toolbar(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let (Some(i), Some(b), None, None) = (self.selected, self.preview_bounds, self.drag.as_ref(), self.menu) else {
-            return div().into_any_element();
+            return div().hidden().into_any_element();
         };
         let Some(el) = self.working.elements.get(i).cloned() else {
-            return div().into_any_element();
+            return div().hidden().into_any_element();
         };
         let scale = self.preview_scale();
         let (u, v) = self.to_preview(el.x, el.y);
@@ -2536,7 +2536,7 @@ impl LcdPage {
 
     fn render_menu(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let Some((menu, pos)) = self.menu else {
-            return div().into_any_element();
+            return div().hidden().into_any_element();
         };
         let item = |id: SharedString, label: SharedString, color: gpui::Rgba| {
             div()
@@ -2707,7 +2707,7 @@ impl LcdPage {
 
     fn render_confirm(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let Some(i) = self.confirm_delete else {
-            return div().into_any_element();
+            return div().hidden().into_any_element();
         };
         let name = self
             .themes
@@ -2886,6 +2886,7 @@ impl Render for LcdPage {
                             )),
                     ),
             )
+            // overlays: out of the row's flow, and hidden() when closed, since even an empty div adds a gap
             .child(self.render_element_toolbar(cx))
             .child(self.render_menu(cx))
             .child(self.render_confirm(cx))
